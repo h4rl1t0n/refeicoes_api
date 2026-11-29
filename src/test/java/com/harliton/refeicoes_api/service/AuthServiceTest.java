@@ -21,7 +21,7 @@ class AuthServiceTest {
                 case "findByEmail" -> Optional.ofNullable(usuarios.get(args[0]));
                 case "findById" -> usuarios.values().stream().filter(u -> u.getId().equals(args[0])).findFirst();
                 case "saveAndFlush" -> {
-                    var u=(Usuario) args[0];u.setId((long)usuarios.size()+1);usuarios.put(u.getEmail(),u);yield u;
+                    var u=(Usuario) args[0];if(u.getId()==null)u.setId((long)usuarios.size()+1);usuarios.put(u.getEmail(),u);yield u;
                 }
                 default -> throw new UnsupportedOperationException(method.getName());
             };
@@ -82,4 +82,11 @@ class AuthServiceTest {
         assertNotEquals(a,b);assertTrue(senhas.conferir("mesma senha",a));
         assertFalse(senhas.conferir("outra senha",a));assertFalse(senhas.conferir("senha","invalido"));
     }
+ @Test void editarPerfilMantemIdEmailSenhaESessao() {
+  var sessao=cadastrar();var original=usuarios.get(sessao.usuario().email());var senha=original.getSenhaHash();
+  var perfil=service.editarPerfil(sessao.usuario().id(),new AuthDTO.Perfil(" Novo nome ","https://example.com/foto.jpg"));
+  assertEquals(sessao.usuario().id(),perfil.id());assertEquals("Novo nome",perfil.nome());assertEquals(sessao.usuario().email(),perfil.email());assertEquals("https://example.com/foto.jpg",perfil.fotoUrl());
+  assertEquals(senha,original.getSenhaHash());assertEquals(perfil.id(),service.autenticar(sessao.token()));
+  assertNull(service.editarPerfil(perfil.id(),new AuthDTO.Perfil("Novo nome",null)).fotoUrl());
+ }
 }

@@ -95,9 +95,14 @@ class ChatServiceTest {
         var primeira=service.historico(c.id(),null);var segunda=service.historico(c.id(),primeira.get(primeira.size()-1).id());
         assertEquals(50,primeira.size());assertEquals(10,segunda.size());assertTrue(segunda.get(0).id()<primeira.get(49).id());
     }
+    @Test void fotoDoPerfilApareceNaBuscaENaConversa(){
+        usuarios.get(2L).setFotoUrl("https://example.com/perfil.jpg");
+        assertEquals("https://example.com/perfil.jpg",service.abrir(2L).pessoa().fotoUrl());
+        assertEquals("https://example.com/perfil.jpg",service.buscarPessoas("Pessoa 2").get(0).fotoUrl());
+    }
     @Test void buscaExigeNomeEJamaisRetornaEmail(){
         assertTrue(service.buscarPessoas("").isEmpty());assertTrue(service.buscarPessoas("p").isEmpty());
         var pessoas=service.buscarPessoas("Pessoa");assertEquals(2,pessoas.size());assertFalse(pessoas.stream().anyMatch(p->p.id()==1));
-        assertEquals(2,ChatDTO.Pessoa.class.getRecordComponents().length);
+        assertFalse(java.util.Arrays.stream(ChatDTO.Pessoa.class.getRecordComponents()).anyMatch(c -> c.getName().equals("email")));
     }
 }

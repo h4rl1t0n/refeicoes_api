@@ -16,5 +16,6 @@ public class AuthController {
  @io.swagger.v3.oas.annotations.security.SecurityRequirements
  @PostMapping("/entrar") public AuthDTO.Sessao entrar(@Valid @RequestBody AuthDTO.Login dto) {return auth.entrar(dto);}
  @GetMapping("/me") public AuthDTO.Conta conta() {return auth.conta(usuario.id());}
+ @PutMapping("/me") public AuthDTO.Conta editar(@Valid @RequestBody AuthDTO.Perfil dto) {return auth.editarPerfil(usuario.id(),dto);}
  @PostMapping("/sair") @ResponseStatus(HttpStatus.NO_CONTENT) public void sair(HttpServletRequest request) {auth.sair(request.getHeader("Authorization").substring(7));}
 }

@@ -44,7 +44,12 @@ public class AuthService {
   return sessao.getUsuarioId();
  }
  public AuthDTO.Conta conta(Long id) { return conta(usuarios.findById(id).orElseThrow(this::invalida)); }
- private AuthDTO.Conta conta(Usuario usuario) { return new AuthDTO.Conta(usuario.getId(),usuario.getNome(),usuario.getEmail()); }
+ private AuthDTO.Conta conta(Usuario usuario) { return new AuthDTO.Conta(usuario.getId(),usuario.getNome(),usuario.getEmail(),usuario.getFotoUrl()); }
+ public AuthDTO.Conta editarPerfil(Long id,AuthDTO.Perfil dto) {
+  var usuario=usuarios.findById(id).orElseThrow(this::invalida);
+  usuario.setNome(dto.nome().trim());usuario.setFotoUrl(dto.fotoUrl()==null?null:dto.fotoUrl().trim());
+  return conta(usuarios.saveAndFlush(usuario));
+ }
  public void sair(String token) { if(token!=null) sessoes.deleteByTokenHash(hash(token)); }
  private ResponseStatusException invalida() { return new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Sessao expirada. Entre novamente."); }
  public static String hash(String token) {

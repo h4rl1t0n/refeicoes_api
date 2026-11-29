@@ -24,7 +24,7 @@ public class ChatService {
  public List<ChatDTO.Pessoa> buscarPessoas(String termo) {
   String busca=termo==null?"":termo.trim();
   if(busca.length()<2||busca.length()>100) return List.of();
-  return usuarios.findByIdNotAndNomeContainingIgnoreCaseOrderByNomeAscIdAsc(usuario.id(),busca,PageRequest.of(0,20)).stream().map(u->new ChatDTO.Pessoa(u.getId(),u.getNome())).toList();
+  return usuarios.findByIdNotAndNomeContainingIgnoreCaseOrderByNomeAscIdAsc(usuario.id(),busca,PageRequest.of(0,20)).stream().map(u->new ChatDTO.Pessoa(u.getId(),u.getNome(),u.getFotoUrl())).toList();
  }
  public ChatDTO.Conversa abrir(Long outro) {
   Long eu=usuario.id();
@@ -81,7 +81,7 @@ public class ChatService {
   boolean a=c.getUsuarioAId().equals(eu);Long outro=a?c.getUsuarioBId():c.getUsuarioAId();
   var pessoa=usuarios.findById(outro).orElseThrow(this::naoEncontrada);
   var ultima=mensagens.findFirstByConversaIdOrderByIdDesc(c.getId()).map(this::dto).orElse(null);
-  return new ChatDTO.Conversa(c.getId(),new ChatDTO.Pessoa(pessoa.getId(),pessoa.getNome()),ultima,mensagens.naoLidas(c.getId(),eu,a?c.getUltimaLidaA():c.getUltimaLidaB()),a?c.getUltimaLidaB():c.getUltimaLidaA(),c.getAtualizadoEm());
+  return new ChatDTO.Conversa(c.getId(),new ChatDTO.Pessoa(pessoa.getId(),pessoa.getNome(),pessoa.getFotoUrl()),ultima,mensagens.naoLidas(c.getId(),eu,a?c.getUltimaLidaA():c.getUltimaLidaB()),a?c.getUltimaLidaB():c.getUltimaLidaA(),c.getAtualizadoEm());
  }
  private ChatDTO.Mensagem dto(ChatMensagem m) {
   var receita=m.getReceitaId()==null?null:new ChatDTO.ReceitaCartao(m.getReceitaId(),m.getReceitaTitulo(),m.getReceitaImagemUrl(),receitas.existsById(m.getReceitaId()));

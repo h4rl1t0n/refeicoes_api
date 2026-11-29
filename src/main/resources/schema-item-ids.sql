@@ -118,4 +118,5 @@ CREATE TABLE IF NOT EXISTS chat_mensagem (
 CREATE INDEX IF NOT EXISTS idx_chat_historico ON chat_mensagem(conversa_id,id DESC)^^
 CREATE INDEX IF NOT EXISTS idx_chat_usuario_a ON chat_conversa(usuario_a_id,atualizado_em DESC,id DESC)^^
 CREATE INDEX IF NOT EXISTS idx_chat_usuario_b ON chat_conversa(usuario_b_id,atualizado_em DESC,id DESC)^^
+ALTER TABLE usuario ADD COLUMN IF NOT EXISTS foto_url TEXT^^
 COMMIT^^
