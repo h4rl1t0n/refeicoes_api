@@ -4,12 +4,16 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import com.harliton.refeicoes_api.dto.CategoriaUpdateDTO;
 
 import com.harliton.refeicoes_api.dto.CategoriaCreateDTO;
 import com.harliton.refeicoes_api.dto.CategoriaDTO;
 import com.harliton.refeicoes_api.exception.ResourceNotFoundException;
 import com.harliton.refeicoes_api.model.Categoria;
 import com.harliton.refeicoes_api.model.Receita;
+import com.harliton.refeicoes_api.model.Ingrediente;
+import com.harliton.refeicoes_api.model.Passo;
 import com.harliton.refeicoes_api.repository.CategoriaRepository;
 
 import lombok.RequiredArgsConstructor;
@@ -19,6 +23,7 @@ import lombok.RequiredArgsConstructor;
 public class CategoriaService {
 
      private final CategoriaRepository categoriaRepository;
+     private final com.harliton.refeicoes_api.repository.ReceitaFavoritaRepository favoritas;
 
      // CORREÇÃO: Retorna DTOs, não Entidades
      public List<CategoriaDTO> getAllCategorias() {
@@ -51,9 +56,25 @@ public class CategoriaService {
                     receita.setDescricao(receitaDTO.getDescricao());
                     receita.setImagemUrl(receitaDTO.getImagemUrl());
                     receita.setTempoPreparo(receitaDTO.getTempoPreparo());
+                    receita.setPorcoes(receitaDTO.getPorcoes());
                     receita.setDificuldade(receitaDTO.getDificuldade());
-                    receita.setIngredientes(receitaDTO.getIngredientes());
-                    receita.setPassos(receitaDTO.getPassos());
+                    if (receitaDTO.getIngredientes() != null) {
+                         for (String texto : receitaDTO.getIngredientes()) {
+                              Ingrediente item = new Ingrediente();
+                              item.setItem(texto);
+                              item.setReceita(receita);
+                              receita.getIngredientes().add(item);
+                         }
+                    }
+                    if (receitaDTO.getPassos() != null) {
+                         for (String texto : receitaDTO.getPassos()) {
+                              Passo item = new Passo();
+                              item.setItem(texto);
+                              item.setReceita(receita);
+                              item.setOrdem(receita.getPassos().size());
+                              receita.getPassos().add(item);
+                         }
+                    }
 
                     // O link bidirecional (a "mágica" do JPA)
                     receita.setCategoria(categoria); // Linka a receita à categoria
@@ -65,9 +86,21 @@ public class CategoriaService {
           return convertToCategoriaDTO(categoriaSalva);
      }
 
+     @Transactional
+     public CategoriaDTO updateCategoria(Long id, CategoriaUpdateDTO dto) {
+          Categoria categoria = categoriaRepository.findById(id)
+                    .orElseThrow(() -> new ResourceNotFoundException("Categoria não encontrada com id: " + id));
+          categoria.setTitulo(dto.getTitulo().trim());
+          categoria.setDescricao(dto.getDescricao().trim());
+          categoria.setImagemUrl(dto.getImagemUrl().trim());
+          return convertToCategoriaDTO(categoriaRepository.save(categoria));
+     }
+
+     @Transactional
      public void deleteCategoria(Long id) {
           Categoria categoria = categoriaRepository.findById(id)
                     .orElseThrow(() -> new ResourceNotFoundException("Categoria não encontrada com id: " + id));
+          for(var receita:categoria.getReceitas()) favoritas.deleteByReceitaId(receita.getId());
           categoriaRepository.delete(categoria);
      }
 

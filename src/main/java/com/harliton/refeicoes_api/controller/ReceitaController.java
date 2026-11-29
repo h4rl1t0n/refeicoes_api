@@ -15,7 +15,10 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.harliton.refeicoes_api.dto.ItemDTO;
-import com.harliton.refeicoes_api.dto.ItemUpdateDTO;
+import com.harliton.refeicoes_api.dto.ReceitaUpdateDTO;
+import com.harliton.refeicoes_api.dto.PassosOrdemDTO;
+import com.harliton.refeicoes_api.dto.ItemResponseDTO;
+import jakarta.validation.Valid;
 import com.harliton.refeicoes_api.dto.ReceitaCreateDTO;
 import com.harliton.refeicoes_api.dto.ReceitaDTO;
 import com.harliton.refeicoes_api.service.ReceitaService;
@@ -35,7 +38,7 @@ public class ReceitaController {
      @PostMapping("/categorias/{categoriaId}/receitas")
      public ResponseEntity<ReceitaDTO> criarReceita(
                @PathVariable Long categoriaId,
-               @RequestBody ReceitaCreateDTO receitaDTO) {
+               @Valid @RequestBody ReceitaCreateDTO receitaDTO) {
           ReceitaDTO novaReceita = receitaService.createReceita(categoriaId, receitaDTO);
           return new ResponseEntity<>(novaReceita, HttpStatus.CREATED);
      }
@@ -52,6 +55,27 @@ public class ReceitaController {
           return receitaService.getReceitaById(id);
      }
 
+     @PutMapping("/receitas/{id}")
+     public ReceitaDTO editarReceita(@PathVariable Long id, @Valid @RequestBody ReceitaUpdateDTO dto) {
+          return receitaService.updateReceita(id, dto);
+     }
+
+     @PutMapping("/receitas/{id}/passos/ordem")
+     public List<ItemResponseDTO> reordenarPassos(@PathVariable Long id, @Valid @RequestBody PassosOrdemDTO dto) {
+          return receitaService.reordenarPassos(id, dto.ids());
+     }
+
+     @GetMapping("/receitas")
+     public List<ReceitaDTO> listarReceitas() { return receitaService.getAllReceitas(); }
+
+     @GetMapping("/receitas/favoritas")
+     public List<ReceitaDTO> listarFavoritas() { return receitaService.getFavoritas(); }
+
+     @PutMapping("/receitas/{id}/favorito")
+     public ReceitaDTO favorito(@PathVariable Long id, @Valid @RequestBody com.harliton.refeicoes_api.dto.FavoritoDTO dto) {
+          return receitaService.setFavorito(id, dto.favorito());
+     }
+
      @DeleteMapping("/receitas/{id}")
      @ResponseStatus(HttpStatus.NO_CONTENT)
      public void deletarReceita(@PathVariable Long id) {
@@ -64,66 +88,68 @@ public class ReceitaController {
 
      // ANTES: public ReceitaDTO adicionarIngrediente(...)
      @PostMapping("/receitas/{id}/ingredientes")
-     public List<String> adicionarIngrediente(
+     public List<ItemResponseDTO> adicionarIngrediente(
                @PathVariable Long id,
-               @RequestBody ItemDTO itemDTO) {
+               @Valid @RequestBody ItemDTO itemDTO) {
 
           return receitaService.addIngrediente(id, itemDTO);
      }
 
      // ANTES: public ReceitaDTO adicionarPasso(...)
      @PostMapping("/receitas/{id}/passos")
-     public List<String> adicionarPasso(
+     public List<ItemResponseDTO> adicionarPasso(
                @PathVariable Long id,
-               @RequestBody ItemDTO itemDTO) {
+               @Valid @RequestBody ItemDTO itemDTO) {
 
           return receitaService.addPasso(id, itemDTO);
      }
 
      // ANTES: public ReceitaDTO removerIngrediente(...)
-     @DeleteMapping("/receitas/{id}/ingredientes")
-     public List<String> removerIngrediente(
+     @DeleteMapping("/receitas/{id}/ingredientes/{itemId}")
+     public List<ItemResponseDTO> removerIngrediente(
                @PathVariable Long id,
-               @RequestBody ItemDTO itemDTO) {
+               @PathVariable Long itemId) {
 
-          return receitaService.removeIngrediente(id, itemDTO);
+          return receitaService.removeIngrediente(id, itemId);
      }
 
      // ANTES: public ReceitaDTO removerPasso(...)
-     @DeleteMapping("/receitas/{id}/passos")
-     public List<String> removerPasso(
+     @DeleteMapping("/receitas/{id}/passos/{itemId}")
+     public List<ItemResponseDTO> removerPasso(
                @PathVariable Long id,
-               @RequestBody ItemDTO itemDTO) {
+               @PathVariable Long itemId) {
 
-          return receitaService.removePasso(id, itemDTO);
+          return receitaService.removePasso(id, itemId);
      }
 
      // ANTES: public ReceitaDTO atualizarIngrediente(...)
-     @PutMapping("/receitas/{id}/ingredientes")
-     public List<String> atualizarIngrediente(
+     @PutMapping("/receitas/{id}/ingredientes/{itemId}")
+     public List<ItemResponseDTO> atualizarIngrediente(
                @PathVariable Long id,
-               @RequestBody ItemUpdateDTO itemUpdateDTO) {
+               @PathVariable Long itemId,
+               @Valid @RequestBody ItemDTO itemDTO) {
 
-          return receitaService.updateIngrediente(id, itemUpdateDTO);
+          return receitaService.updateIngrediente(id, itemId, itemDTO);
      }
 
      // ANTES: public ReceitaDTO atualizarPasso(...)
-     @PutMapping("/receitas/{id}/passos")
-     public List<String> atualizarPasso(
+     @PutMapping("/receitas/{id}/passos/{itemId}")
+     public List<ItemResponseDTO> atualizarPasso(
                @PathVariable Long id,
-               @RequestBody ItemUpdateDTO itemUpdateDTO) {
+               @PathVariable Long itemId,
+               @Valid @RequestBody ItemDTO itemDTO) {
 
-          return receitaService.updatePasso(id, itemUpdateDTO);
+          return receitaService.updatePasso(id, itemId, itemDTO);
      }
 
      @GetMapping("/receitas/{id}/ingredientes")
-     public List<String> listarIngredientes(@PathVariable Long id) {
+     public List<ItemResponseDTO> listarIngredientes(@PathVariable Long id) {
           return receitaService.getIngredientes(id);
      }
 
      // Endpoint para LISTAR todos os passos de UMA receita
      @GetMapping("/receitas/{id}/passos")
-     public List<String> listarPassos(@PathVariable Long id) {
+     public List<ItemResponseDTO> listarPassos(@PathVariable Long id) {
           return receitaService.getPassos(id);
      }
 }
