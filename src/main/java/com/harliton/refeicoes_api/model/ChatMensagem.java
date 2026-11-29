@@ -16,4 +16,6 @@ public class ChatMensagem {
  @Column(length=255) private String receitaTitulo;
  @Column(columnDefinition="TEXT") private String receitaImagemUrl;
  @Column(nullable=false) private Instant criadaEm;
+ @Column(name="foto_nome",length=40) private String fotoNome;
+ @Column(name="resposta_id") private Long respostaId;
 }

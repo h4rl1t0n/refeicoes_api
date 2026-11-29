@@ -7,12 +7,14 @@ import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.Pageable;
 import org.springframework.web.server.ResponseStatusException;
 import com.harliton.refeicoes_api.chat.ChatEvento;
+import com.harliton.refeicoes_api.push.PushMensagemEvento;
 import com.harliton.refeicoes_api.dto.ChatDTO;
 import com.harliton.refeicoes_api.model.*;
 import com.harliton.refeicoes_api.repository.*;
 import com.harliton.refeicoes_api.security.UsuarioAtual;
 
 class ChatServiceTest {
+    @org.junit.jupiter.api.io.TempDir java.nio.file.Path pasta;
     private final Map<Long,ChatConversa> conversas=new HashMap<>();
     private final Map<Long,ChatMensagem> mensagens=new HashMap<>();
     private final Map<Long,Usuario> usuarios=new HashMap<>();
@@ -49,9 +51,46 @@ class ChatServiceTest {
         case "existsById" -> receitas.containsKey(a[0]);
         default -> throw new UnsupportedOperationException(m.getName());
     });
-    private final ChatService service=new ChatService(conversaRepo,mensagemRepo,usuarioRepo,receitaRepo,new UsuarioAtual(){@Override public Long id(){return eu;}},eventos::add);
+    private final ChatService service=new ChatService(conversaRepo,mensagemRepo,usuarioRepo,receitaRepo,new UsuarioAtual(){@Override public Long id(){return eu;}},eventos::add,null);
     ChatServiceTest(){for(long id=1;id<=3;id++){var u=new Usuario();u.setId(id);u.setNome("Pessoa "+id);u.setEmail("privado"+id+"@exemplo.com");usuarios.put(id,u);}var r=new Receita();r.setId(7L);r.setTitulo("Bolo");r.setImagemUrl("https://example.com/bolo.jpg");receitas.put(7L,r);}
     private ChatDTO.Enviar texto(String valor){return new ChatDTO.Enviar(UUID.randomUUID(),valor,null);}
+    private ChatService comFotos(){return new ChatService(conversaRepo,mensagemRepo,usuarioRepo,receitaRepo,new UsuarioAtual(){@Override public Long id(){return eu;}},eventos::add,new ChatFotoService(pasta.toString()));}
+    private org.springframework.mock.web.MockMultipartFile png() throws Exception {
+        var bytes=new java.io.ByteArrayOutputStream();javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(10,10,java.awt.image.BufferedImage.TYPE_INT_RGB),"png",bytes);
+        return new org.springframework.mock.web.MockMultipartFile("arquivo","prato.png","image/png",bytes.toByteArray());
+    }
+    @Test void respostaSoPodeReferenciarMensagemDaMesmaConversa(){
+        var c=service.abrir(2L);var original=service.enviar(c.id(),texto("Original"));eu=2;
+        var resposta=service.enviar(c.id(),new ChatDTO.Enviar(UUID.randomUUID(),"Resposta",null,original.id()));
+        assertEquals(original.id(),resposta.resposta().id());assertEquals("Original",resposta.resposta().resumo());assertEquals(1L,resposta.resposta().remetenteId());
+        eu=1;var outra=service.abrir(3L);
+        assertThrows(ResponseStatusException.class,()->service.enviar(outra.id(),new ChatDTO.Enviar(UUID.randomUUID(),"Nao pode",null,original.id())));
+    }
+    @Test void silenciarEIndividualENaoApagaNemMarcaHistorico(){
+        var c=service.abrir(2L);service.enviar(c.id(),texto("Oi"));
+        assertTrue(service.preferencias(c.id(),true).silenciada());
+        eu=2;assertFalse(service.obter(c.id()).silenciada());assertEquals(1,service.total().naoLidas());
+        assertTrue(service.preferencias(c.id(),true).silenciada());
+        eu=1;assertFalse(service.preferencias(c.id(),false).silenciada());
+        eu=3;assertThrows(ResponseStatusException.class,()->service.preferencias(c.id(),false));
+    }
+    @Test void fotoPrivadaTemLegendaRespostaERetentativaSemDuplicar() throws Exception {
+        var s=comFotos();var c=s.abrir(2L);var original=s.enviar(c.id(),texto("Veja meu prato"));
+        var pedido=new ChatDTO.Enviar(UUID.randomUUID(),"Ficou pronto!",null,original.id());
+        var foto=s.enviarFoto(c.id(),pedido,png());
+        assertEquals("FOTO",foto.tipo());assertEquals("Ficou pronto!",foto.texto());assertEquals(original.id(),foto.resposta().id());
+        assertEquals(foto.id(),s.enviarFoto(c.id(),pedido,png()).id());
+        try(var arquivos=java.nio.file.Files.list(pasta)){assertEquals(1,arquivos.count());}
+        assertTrue(java.nio.file.Files.isRegularFile(s.foto(c.id(),foto.id())));
+        eu=2;assertTrue(java.nio.file.Files.isRegularFile(s.foto(c.id(),foto.id())));
+        eu=3;assertThrows(ResponseStatusException.class,()->s.foto(c.id(),foto.id()));
+        assertThrows(ResponseStatusException.class,()->s.enviarFoto(c.id(),pedido,png()));
+    }
+    @Test void arquivoInvalidoNaoCriaMensagem() {
+        var s=comFotos();var c=s.abrir(2L);
+        assertThrows(ResponseStatusException.class,()->s.enviarFoto(c.id(),texto("Foto"),new org.springframework.mock.web.MockMultipartFile("arquivo","falso.jpg","image/jpeg",new byte[]{1,2,3})));
+        assertTrue(mensagens.isEmpty());
+    }
     @Test void abrirNasDuasDirecoesNaoDuplicaConversa(){
         var a=service.abrir(2L);eu=2;var b=service.abrir(1L);assertEquals(a.id(),b.id());assertEquals(1,conversas.size());assertEquals(1L,b.pessoa().id());
     }
@@ -79,11 +118,15 @@ class ChatServiceTest {
     @Test void tentativasRepetidasDoMesmoEnvioNaoDuplicamMensagem(){
         var c=service.abrir(2L);var pedido=texto("Ola");var a=service.enviar(c.id(),pedido);var b=service.enviar(c.id(),pedido);
         assertEquals(a.id(),b.id());assertEquals(1,mensagens.size());assertEquals(1,eventos.stream().filter(e->e instanceof ChatEvento ce&&ce.tipo().equals("mensagem")).count());
+        var push=eventos.stream().filter(PushMensagemEvento.class::isInstance).map(PushMensagemEvento.class::cast).toList();
+        assertEquals(1,push.size());assertEquals(2L,push.get(0).destinatarioId());assertEquals(a.id(),push.get(0).mensagemId());
         var outra=service.abrir(3L);assertThrows(ResponseStatusException.class,()->service.enviar(outra.id(),pedido));
     }
     @Test void cartaoMantemHistoricoMesmoDepoisDeExcluirReceita(){
         var c=service.abrir(2L);var m=service.enviar(c.id(),new ChatDTO.Enviar(UUID.randomUUID(),"Experimente!",7L));
         assertEquals("RECEITA",m.tipo());assertEquals("Bolo",m.receita().titulo());assertTrue(m.receita().disponivel());
+        var push=eventos.stream().filter(PushMensagemEvento.class::isInstance).map(PushMensagemEvento.class::cast).findFirst().orElseThrow();
+        assertEquals("Compartilhou uma receita: Bolo",push.corpo());assertEquals(2L,push.destinatarioId());
         receitas.remove(7L);var historico=service.historico(c.id(),null);assertFalse(historico.get(0).receita().disponivel());assertEquals("Bolo",historico.get(0).receita().titulo());
     }
     @Test void rejeitaMensagemVaziaEReceitaInexistente(){

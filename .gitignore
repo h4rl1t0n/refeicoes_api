@@ -33,3 +33,5 @@ build/
 .vscode/
 
 /uploads/
+/secrets/
+**/*firebase-adminsdk*.json
